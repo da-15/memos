@@ -1,5 +1,5 @@
 // もちメモ service worker: オフラインでも開けるようにアプリ本体をキャッシュする
-const CACHE = 'mochimemo-v50';
+const CACHE = 'mochimemo-v51';
 const SHELL = [
   './',
   './index.html',
@@ -31,16 +31,19 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  // Google Fonts: キャッシュを先に返し、裏で更新
+  // Google Fonts: キャッシュにあればそのまま返し、通信しない
   if (url.host === 'fonts.googleapis.com' || url.host === 'fonts.gstatic.com') {
     e.respondWith(
       caches.open(CACHE).then(async (c) => {
         const hit = await c.match(req);
-        const net = fetch(req).then((res) => {
+        if (hit) return hit;
+        try {
+          const res = await fetch(req);
           if (res.ok || res.type === 'opaque') c.put(req, res.clone());
           return res;
-        });
-        return hit || net.catch(() => Response.error());
+        } catch (err) {
+          return Response.error();
+        }
       })
     );
     return;
